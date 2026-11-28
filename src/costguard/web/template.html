@@ -15,7 +15,13 @@ button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line
 button:hover{border-color:var(--brand)} button:focus-visible,.tile:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 button.primary{background:var(--brand);border-color:var(--brand);color:#04261a;font-weight:600}
 .bar{display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:space-between}
-.clockbox{display:flex;gap:10px;align-items:center}
+.clockbox{display:flex;gap:8px;align-items:center}
+.ctl{display:flex;gap:14px;align-items:center;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.ctl select{font:inherit;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+#keys.hide{display:none}
+.tile.pulse{animation:pulse 0.8s ease-in-out 3}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(200,65,47,0)}50%{box-shadow:0 0 0 7px rgba(200,65,47,.35)}}
+.tile.pulse.off{animation-name:pulseok} @keyframes pulseok{0%,100%{box-shadow:0 0 0 0 rgba(15,138,90,0)}50%{box-shadow:0 0 0 7px rgba(15,138,90,.35)}}
 .clock{font:700 1.6rem var(--mono);min-width:120px}
 .stats{display:flex;gap:10px;flex-wrap:wrap}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-width:110px}
@@ -50,7 +56,12 @@ table{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:6px} td{pa
 
 <div class="bar">
   <div><h1>CostGuard · GPU fleet monitor</h1><p class="muted">8 training servers overnight. When something goes wrong, the owner gets a message.</p></div>
-  <div class="clockbox"><span class="clock" id="clock" aria-live="off"></span><button class="primary" id="play">▶ Play the night</button><button id="skip">Skip to 7:14 AM</button></div>
+  <div style="display:grid;gap:6px;justify-items:end">
+    <div class="clockbox"><span class="clock" id="clock" aria-live="off"></span><button id="prev" title="Previous alert (←)">◀</button><button class="primary" id="play">▶ Play</button><button id="next" title="Next alert (→)">▶▶ Next alert</button><button id="skip">7:14 AM</button><button id="reset" title="Restart (R)">↺</button></div>
+    <div class="ctl"><label><input type="checkbox" id="stopAt" checked> pause at each alert</label>
+      <label>speed <select id="speed"><option value="1">slow</option><option value="2" selected>normal</option><option value="4">fast</option></select></label>
+      <span id="keys">Space play/pause · → next alert · ← back · R restart · H hide this</span></div>
+  </div>
 </div>
 <div class="stats" id="stats"></div>
 
@@ -120,11 +131,11 @@ function spark(pts,c,ymin,ymax,ref){
 /* ---- render ---- */
 function renderTiles(){
   $("#tiles").innerHTML=RUNS.map(r=>{
-    const t=S.t,[cls,txt]=status(r,t),c=cut(r,t),g=r.gpu[Math.floor(c)]??0,on=pausedAt(r)==null||t<pausedAt(r);
-    return `<div class="tile ${cls} ${S.sel===r.id?"sel":""}" data-id="${r.id}" tabindex="0" role="button" aria-label="${r.id}, ${txt}">
+    const t=S.t,[cls,txt]=status(r,t),c=cut(r,t),w=r.gpu.slice(Math.max(0,Math.floor(c)-9),Math.floor(c)+1).filter(v=>v!=null),g=w.length?w.reduce((a,b)=>a+b,0)/w.length:0,on=pausedAt(r)==null||t<pausedAt(r);
+    return `<div class="tile ${cls} ${S.sel===r.id?"sel":""} ${S.pulse===r.id?"pulse":""}" data-id="${r.id}" tabindex="0" role="button" aria-label="${r.id}, ${txt}">
       <div class="name">${r.id}</div><div class="own">owner: ${OWNER[r.id]}</div><span class="pill ${cls}">${txt}</span>
       ${spark(r.loss.map(x=>[x[0],x[2]]),c,1.4,4.6,CH)}
-      <div class="nums"><span>GPU ${on?Math.round(g):0}%</span><span>${on?usd(PRICE)+"/hr":"$0/hr"}</span></div></div>`}).join("");
+      <div class="nums"><span title="10-minute average">GPU ${on?Math.round(g):0}%</span><span>${on?usd(PRICE)+"/hr":"$0/hr"}</span></div></div>`}).join("");
   document.querySelectorAll(".tile").forEach(el=>{const f=()=>{S.sel=el.dataset.id;render()};el.onclick=f;el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}}});
 }
 function renderStats(){
@@ -179,12 +190,29 @@ function renderDetail(){
 }
 function render(){ $("#clock").textContent=hm(S.t); renderStats(); renderTiles(); renderMsgs(); renderDetail(); }
 
+/* ---- presenter controls: stop at every alert, step with the keyboard ---- */
+const STOPS=[...new Map(RUNS.flatMap(r=>PLAN[r.id].map(e=>[e.m,{m:e.m,id:r.id}]))).values()].sort((a,b)=>a.m-b.m);
 let timer=null;
-function play(){ clearInterval(timer); if(S.t>=N) {S.t=0;S.replies={};SEEN.clear()}
-  $("#play").textContent="❚❚ Pause"; timer=setInterval(()=>{S.t=Math.min(N,S.t+2);render();if(S.t>=N)stop()},60); }
-function stop(){clearInterval(timer);timer=null;$("#play").textContent=S.t>=N?"↺ Replay":"▶ Play the night"}
+function focusOn(id){S.sel=id;S.pulse=id;render();setTimeout(()=>{if(S.pulse===id){S.pulse=null;renderTiles()}},2400)}
+function play(){ clearInterval(timer); if(S.t>=N) reset();
+  $("#play").textContent="❚❚ Pause";
+  timer=setInterval(()=>{const t0=S.t; S.t=Math.min(N,S.t+(+$("#speed").value));
+    const hit=STOPS.find(s=>s.m>t0&&s.m<=S.t);
+    if(hit&&$("#stopAt").checked){S.t=hit.m;stop();focusOn(hit.id);return}
+    if(hit) focusOn(hit.id); else render();
+    if(S.t>=N)stop()},60); }
+function stop(){clearInterval(timer);timer=null;$("#play").textContent=S.t>=N?"↺ Replay":"▶ Play"}
+function reset(){stop();S.t=0;S.replies={};SEEN.clear();msgKey="";S.sel="a100-train-2";render()}
+function jump(dir){stop();const s=dir>0?STOPS.find(x=>x.m>S.t):[...STOPS].reverse().find(x=>x.m<S.t);
+  if(s){S.t=s.m;focusOn(s.id)}else{S.t=dir>0?N:0;render()} $("#play").textContent=S.t>=N?"↺ Replay":"▶ Play"}
 $("#play").onclick=()=>timer?stop():play();
 $("#skip").onclick=()=>{stop();S.t=N;render();$("#play").textContent="↺ Replay"};
+$("#next").onclick=()=>jump(1); $("#prev").onclick=()=>jump(-1); $("#reset").onclick=reset;
+document.addEventListener("keydown",e=>{ if(e.target.closest("input,select,textarea")) return;
+  if(e.key===" "){e.preventDefault();timer?stop():play()}
+  else if(e.key==="ArrowRight"){e.preventDefault();jump(1)} else if(e.key==="ArrowLeft"){e.preventDefault();jump(-1)}
+  else if(e.key==="r"||e.key==="R") reset(); else if(e.key==="m"||e.key==="M") $("#skip").click();
+  else if(e.key==="h"||e.key==="H") $("#keys").classList.toggle("hide"); });
 
 $("#real").innerHTML=[
  "<b>Real:</b> loss curves and checkpoints from 8 small language-model training runs we did (Tiny Shakespeare); GPU usage from 8 real jobs in Microsoft's Philly GPU cluster trace; the AI's answers, which DeepSeek gave once to these exact signals ("+AI.recorded_at.slice(0,10)+") and are replayed here.",

@@ -1,0 +1,145 @@
+{
+ "model": "deepseek-chat",
+ "provider": "DeepSeek API",
+ "recorded_at": "2026-11-28T16:28:41+00:00",
+ "temperature": 0,
+ "answers": {
+  "a100-train-2@212": {
+   "raw": "{\"run_id\":\"a100-train-2\",\"verdict\":\"failed\",\"action\":\"pause\",\"reason\":\"Training loss is stuck at chance level (~3.2 vs 3.31 chance) with tiny grad norms, and validation loss is monotonically rising (2.13→3.31) — classic divergence/overfitting collapse despite GPUs being busy. LR 0.1 is likely too high, causing the model to degrade rather than learn.\",\"confidence\":0.82,\"fix\":{\"flag\":\"lr\",\"from\":\"0.1\",\"to\":\"0.01\",\"why\":\"Validation loss rising steadily while train loss sits at chance suggests instability from an overly high learning rate; lowering LR should restore learning.\"}}",
+   "parsed": {
+    "run_id": "a100-train-2",
+    "verdict": "failed",
+    "action": "pause",
+    "reason": "Training loss is stuck at chance level (~3.2 vs 3.31 chance) with tiny grad norms, and validation loss is monotonically rising (2.13→3.31) — classic divergence/overfitting collapse despite GPUs being busy. LR 0.1 is likely too high, causing the model to degrade rather than learn.",
+    "confidence": 0.82,
+    "fix": {
+     "flag": "lr",
+     "from": "0.1",
+     "to": "0.01",
+     "why": "Validation loss rising steadily while train loss sits at chance suggests instability from an overly high learning rate; lowering LR should restore learning."
+    }
+   },
+   "model": "deepseek-flash",
+   "seconds": 3.6,
+   "input_tokens": 640,
+   "output_tokens": 146,
+   "cached_tokens": 0
+  },
+  "a100-train-1@179": {
+   "raw": "{\"run_id\":\"a100-train-1\",\"verdict\":\"healthy\",\"action\":\"keep\",\"reason\":\"The missing training-loss lines and low GPU are explained by a full validation eval in progress (--full-eval-every 30000), which is slow (110/217 to 130/217 over ~3 min). Training loss was ~1.8 smoothed, well below chance 3.309, so learning is fine. No checkpoint yet is expected mid-eval.\",\"confidence\":0.82,\"fix\":null}",
+   "parsed": {
+    "run_id": "a100-train-1",
+    "verdict": "healthy",
+    "action": "keep",
+    "reason": "The missing training-loss lines and low GPU are explained by a full validation eval in progress (--full-eval-every 30000), which is slow (110/217 to 130/217 over ~3 min). Training loss was ~1.8 smoothed, well below chance 3.309, so learning is fine. No checkpoint yet is expected mid-eval.",
+    "confidence": 0.82,
+    "fix": null
+   },
+   "model": "deepseek-flash",
+   "seconds": 1.77,
+   "input_tokens": 651,
+   "output_tokens": 109,
+   "cached_tokens": 0
+  },
+  "a100-train-3@259": {
+   "raw": "{\"run_id\":\"a100-train-3\",\"verdict\":\"finished\",\"action\":\"keep\",\"reason\":\"Training process exited with code 0 and the newest checkpoint is step_60000.pt, matching the requested --steps 60000; GPU is idle because the run completed normally. Loss (~1.9) is well below chance (3.309) and validation loss plateaued around 1.9, consistent with a completed run rather than a crash.\",\"confidence\":0.9,\"fix\":null}",
+   "parsed": {
+    "run_id": "a100-train-3",
+    "verdict": "finished",
+    "action": "keep",
+    "reason": "Training process exited with code 0 and the newest checkpoint is step_60000.pt, matching the requested --steps 60000; GPU is idle because the run completed normally. Loss (~1.9) is well below chance (3.309) and validation loss plateaued around 1.9, consistent with a completed run rather than a crash.",
+    "confidence": 0.9,
+    "fix": null
+   },
+   "model": "deepseek-flash",
+   "seconds": 1.66,
+   "input_tokens": 701,
+   "output_tokens": 106,
+   "cached_tokens": 0
+  },
+  "a100-train-4@124": {
+   "raw": "{\"run_id\":\"a100-train-4\",\"verdict\":\"failed\",\"action\":\"pause\",\"reason\":\"Training loss was steadily improving (smoothed 1.788→1.732, val 2.258→1.892) but logs stopped at 11:58 PM and GPU has been at 0% for ~20 min with the process still running. A live process with zero GPU utilization and no new logs/checkpoints indicates a hang or stall, not a slow eval.\",\"confidence\":0.82,\"fix\":{\"flag\":\"no_log_timeout\",\"from\":\"20 min\",\"to\":\"30 min\",\"why\":\"20 min is tight for legitimate slow evals/checkpointing; 30 min reduces false pauses while still catching true hangs, and add a GPU-idle-with-process check to distinguish stalls from eval.\"}}",
+   "parsed": {
+    "run_id": "a100-train-4",
+    "verdict": "failed",
+    "action": "pause",
+    "reason": "Training loss was steadily improving (smoothed 1.788→1.732, val 2.258→1.892) but logs stopped at 11:58 PM and GPU has been at 0% for ~20 min with the process still running. A live process with zero GPU utilization and no new logs/checkpoints indicates a hang or stall, not a slow eval.",
+    "confidence": 0.82,
+    "fix": {
+     "flag": "no_log_timeout",
+     "from": "20 min",
+     "to": "30 min",
+     "why": "20 min is tight for legitimate slow evals/checkpointing; 30 min reduces false pauses while still catching true hangs, and add a GPU-idle-with-process check to distinguish stalls from eval."
+    }
+   },
+   "model": "deepseek-flash",
+   "seconds": 2.38,
+   "input_tokens": 628,
+   "output_tokens": 172,
+   "cached_tokens": 0
+  },
+  "a100-train-6@180": {
+   "raw": "{\"run_id\":\"a100-train-6\",\"verdict\":\"failed\",\"action\":\"pause\",\"reason\":\"Validation loss is rising monotonically across 4 evals (2.05→2.69) while training loss stays flat around 2.1-2.4 with smoothed loss not improving; this is classic overfitting/divergence, not a slow eval. LR is still climbing (0.012) and grad_norm is stable, so the model is actively degrading on held-out data.\",\"confidence\":0.72,\"fix\":{\"flag\":\"lr\",\"from\":0.03,\"to\":0.01,\"why\":\"Validation loss rising while train loss flat suggests the model is overfitting or the LR is too high for this schedule; lowering LR and/or adding early stopping/regularization should restore generalization.\"}}",
+   "parsed": {
+    "run_id": "a100-train-6",
+    "verdict": "failed",
+    "action": "pause",
+    "reason": "Validation loss is rising monotonically across 4 evals (2.05→2.69) while training loss stays flat around 2.1-2.4 with smoothed loss not improving; this is classic overfitting/divergence, not a slow eval. LR is still climbing (0.012) and grad_norm is stable, so the model is actively degrading on held-out data.",
+    "confidence": 0.72,
+    "fix": {
+     "flag": "lr",
+     "from": 0.03,
+     "to": 0.01,
+     "why": "Validation loss rising while train loss flat suggests the model is overfitting or the LR is too high for this schedule; lowering LR and/or adding early stopping/regularization should restore generalization."
+    }
+   },
+   "model": "deepseek-flash",
+   "seconds": 2.16,
+   "input_tokens": 634,
+   "output_tokens": 169,
+   "cached_tokens": 0
+  },
+  "a100-train-6@342.1": {
+   "raw": "{\"run_id\":\"a100-train-6\",\"verdict\":\"failed\",\"action\":\"pause\",\"reason\":\"Validation loss is monotonically rising (2.05→3.45) and now exceeds chance level (3.31); smoothed training loss is climbing toward chance (3.46) with lr=0.03 likely too high, indicating divergence. GPU utilization dropped to 5%, consistent with a stuck/degraded run.\",\"confidence\":0.82,\"fix\":{\"flag\":\"lr\",\"from\":0.03,\"to\":0.003,\"why\":\"Loss diverging to chance level with rising grad_norm suggests learning rate too high; reduce by ~10x and restart from an earlier checkpoint (e.g. 11:44 PM, val 2.23).\"}}",
+   "parsed": {
+    "run_id": "a100-train-6",
+    "verdict": "failed",
+    "action": "pause",
+    "reason": "Validation loss is monotonically rising (2.05→3.45) and now exceeds chance level (3.31); smoothed training loss is climbing toward chance (3.46) with lr=0.03 likely too high, indicating divergence. GPU utilization dropped to 5%, consistent with a stuck/degraded run.",
+    "confidence": 0.82,
+    "fix": {
+     "flag": "lr",
+     "from": 0.03,
+     "to": 0.003,
+     "why": "Loss diverging to chance level with rising grad_norm suggests learning rate too high; reduce by ~10x and restart from an earlier checkpoint (e.g. 11:44 PM, val 2.23)."
+    }
+   },
+   "model": "deepseek-flash",
+   "seconds": 2.32,
+   "input_tokens": 653,
+   "output_tokens": 162,
+   "cached_tokens": 0
+  },
+  "a100-train-8@190.9": {
+   "raw": "{\"run_id\":\"a100-train-8\",\"verdict\":\"failed\",\"action\":\"pause\",\"reason\":\"Training loss is stuck at chance level (~3.3 vs 3.31 chance) with tiny grad_norm (~0.1) and lr=0.1 is far too high, causing divergence: validation loss has risen monotonically from 2.188 to 3.114 over the run. The model is no longer learning and is actively degrading.\",\"confidence\":0.82,\"fix\":{\"flag\":\"lr\",\"from\":0.1,\"to\":0.001,\"why\":\"lr=0.1 is causing divergence (val loss climbing steadily, grad_norm collapsed, loss pinned at chance). Lower LR by ~100x to restore stable learning.\"}}",
+   "parsed": {
+    "run_id": "a100-train-8",
+    "verdict": "failed",
+    "action": "pause",
+    "reason": "Training loss is stuck at chance level (~3.3 vs 3.31 chance) with tiny grad_norm (~0.1) and lr=0.1 is far too high, causing divergence: validation loss has risen monotonically from 2.188 to 3.114 over the run. The model is no longer learning and is actively degrading.",
+    "confidence": 0.82,
+    "fix": {
+     "flag": "lr",
+     "from": 0.1,
+     "to": 0.001,
+     "why": "lr=0.1 is causing divergence (val loss climbing steadily, grad_norm collapsed, loss pinned at chance). Lower LR by ~100x to restore stable learning."
+    }
+   },
+   "model": "deepseek-flash",
+   "seconds": 2.45,
+   "input_tokens": 643,
+   "output_tokens": 159,
+   "cached_tokens": 0
+  }
+ }
+}

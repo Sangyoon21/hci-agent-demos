@@ -143,8 +143,9 @@ def main():
                        "detail": f"smoothed loss ≥ {CH - BAND:.2f} for {STUCK_MIN} min (chance level {CH:.2f})"})
     c = chosen_ckpt(r["checkpoints"], 202 + STUCK_MIN + 1)
     assert c["step"] == 6000, c
-    r["fix"] = {"from": "--lr 0.1", "to": "--lr 3e-3 --resume ckpt/step_6000.pt", "val": fix_val(ctx, "relu01_fix_lr0003"),
-                "why": f"Loss started rising around step 6000, when warmup had pushed the learning rate to {r['lr_at_rise']}."}
+    # real resumed runs from step_6000 at three learning rates; the page shows the one the AI suggests
+    r["fix_runs"] = {"resume": "step_6000", **{lr: fix_val(ctx, d) for lr, d in
+                     (("0.01", "relu01_fix_lr001"), ("0.003", "relu01_fix_lr0003"), ("0.03", "relu01_fix_lr003"))}}
     runs.append(r)
 
     # 2 ── healthy run with a slow full-validation pass, aligned to a real GPU dip ────────────────────────────
@@ -200,8 +201,7 @@ def main():
     r["flags"].append({"minute": hang + SILENT_MIN, "rule": "hung", "ai": "hung",
                        "detail": f"no log line for {SILENT_MIN} min, GPU below {IDLE_PCT}%, process still running"})
     c = chosen_ckpt(r["checkpoints"], hang + SILENT_MIN + 1)
-    r["fix"] = {"from": "--seed 21", "to": f"--seed 21 --resume ckpt/{c['file']}",
-                "why": "The run hung (no progress, GPUs idle) but did not crash. Restart from the last checkpoint."}
+
     runs.append(r)
 
     # 5 ── healthy all night: no rule fires, no AI call ───────────────────────────────────────────────────────
@@ -232,8 +232,7 @@ def main():
     r["onset"] = round(t(on), 1)
     c = chosen_ckpt(r["checkpoints"], m2 + 1)
     assert c["step"] == 10000, c  # the fix run below resumed from this checkpoint
-    r["fix"] = {"from": "--lr 0.03", "to": "--lr 3e-3 --resume ckpt/step_10000.pt", "val": fix_val(ctx, "tanh003_fix"),
-                "why": "Validation loss has risen at every eval since step 5000 while the learning rate warmed up past ~0.004."}
+    r["fix_runs"] = {"resume": "step_10000", "0.003": fix_val(ctx, "tanh003_fix")}
     runs.append(r)
 
     # 7 ── healthy, but the engineer's sleep budget cap is reached ────────────────────────────────────────────
@@ -256,9 +255,7 @@ def main():
     r["flags"].append({"minute": round(t(on) + STUCK_MIN, 1), "rule": "stuck_at_chance", "ai": "collapse",
                        "detail": f"smoothed loss ≥ {CH - BAND:.2f} for {STUCK_MIN} min (chance level {CH:.2f})"})
     c = chosen_ckpt(r["checkpoints"], t(on) + STUCK_MIN + 1)
-    r["fix"] = {"from": "--lr 0.1", "to": f"--lr 3e-3 --resume ckpt/{c['file']}",
-                "why": "Same failure as a100-train-2: the learning rate warmed up too high."}
-    r["lr_at_rise"] = next(x for x in tr if x["step"] >= c["step"])["lr"]
+
     runs.append(r)
 
     out = {
@@ -272,6 +269,9 @@ def main():
                                                      "robust_idle_minute_share": 0.246}},
         "runs": runs,
     }
+    rec = Path(a.out).parent / "ai_recorded.json"
+    if rec.exists():
+        out["ai"] = json.loads(rec.read_text())
     Path(a.out).write_text(json.dumps(out, separators=(",", ":")))
     print("wrote", a.out, Path(a.out).stat().st_size, "bytes")
     for r in runs:

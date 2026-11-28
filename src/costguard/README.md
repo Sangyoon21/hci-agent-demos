@@ -3,7 +3,7 @@
 CostGuard watches overnight training runs while the engineer sleeps. Free rules read loss and GPU stats, the AI
 judges only when a rule fires, plain code (the policy) decides, and nothing restarts without the engineer's tap.
 
-**Live demo:** https://sangyoon21.github.io/hci-agent-demos/costguard/ (one HTML file, runs offline, mock AI)
+**Live demo:** https://sangyoon21.github.io/hci-agent-demos/costguard/ (one HTML file, runs offline, real recorded DeepSeek answers)
 
 ## The night in the demo (10:14 PM to 7:14 AM, eight 8x A100 servers at $27.45/hr)
 
@@ -33,7 +33,7 @@ Pause now / Keep for runs the AI was unsure about.
 | GPU utilization | **Real** | per-minute `nvidia-smi` from 3 jobs in the Microsoft Philly trace (Jeon et al., ATC'19), via `pipeline/philly_extract.py` |
 | Clock mapping | **Chosen** | the runs ran on a CPU in seconds, so their steps are spread evenly over the night (steps/min shown in the demo) |
 | Price | **Public list price** | AWS p4de.24xlarge, $27.45/hr on-demand (us-east-1); check before quoting |
-| AI answers | **Written in advance** | no API key in a public page; every number in them is computed from the data |
+| AI answers | **Real, recorded** | each judge prompt sent once to DeepSeek (`deepseek-chat`, temperature 0) by `pipeline/record_ai.py`; answers in `data/ai_recorded.json` and replayed, since a public page can't hold an API key. Plain code decides from verdict + confidence |
 | Cloud API, phone message, IAM | **Simulated** | |
 
 We could not make this small model produce a literal NaN (we tried SGD, Adam, fp16-rounded matmuls, ReLU and tanh,
@@ -76,7 +76,12 @@ python pipeline/train_charlm.py $C --act relu --lr 0.1 --steps 100000 --seed 5  
 python pipeline/train_charlm.py $C --act tanh --lr 0.03  --steps 60000          --out $R/tanh003        # drifts
 python pipeline/train_charlm.py $C --act tanh --lr 0.003 --steps 60000 --resume $R/tanh003/ckpt/step_10000.npz --out $R/tanh003_fix
 
-# 4. scenario + page
+# 4. real AI answers (needs a key in the environment; never commit it)
+# dump each flag's prompt from the built page (promptFor in web/template.html) into data/ai_prompts.json,
+# e.g. with a headless browser; then:
+DEEPSEEK_API_KEY=... python pipeline/record_ai.py
+
+# 5. scenario + page
 python pipeline/build_scenario.py --datasets ../costguard-datasets --out data/scenario.json
 python web/build.py         # -> web/costguard.html
 ```

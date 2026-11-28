@@ -1,369 +1,194 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CostGuard · one night, eight GPU servers</title>
+<title>CostGuard · GPU fleet monitor</title>
 <style>
-:root{--bg:#f4efe4;--panel:#fff;--ink:#12201c;--muted:#5d6b66;--line:#ddd6c8;--brand:#13a36b;--brand-ink:#0d6e49;
---crit:#c8412f;--crit-bg:#fbe6e2;--warn:#a86a06;--warn-bg:#fbf0d9;--good:#0d7a50;--good-bg:#e1f4ea;--plot:#1d5b47;--grid:#ebe5d8;
---bill:#b9c9c1;--waste:#e9a397;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1714;--panel:#16201d;--ink:#e3ece8;--muted:#9aaba5;--line:#2b3834;--brand:#2fd08e;--brand-ink:#5fe0a9;
---crit:#ff8a78;--crit-bg:#3a1f1b;--warn:#f0b44c;--warn-bg:#352a14;--good:#55d79c;--good-bg:#15301f;--plot:#7fd8b2;--grid:#22302b;--bill:#3c5149;--waste:#8a4a40;color-scheme:dark}}
+:root{--bg:#f3f1ec;--panel:#fff;--ink:#14201c;--muted:#64716c;--line:#e0dcd3;--brand:#13a36b;
+--ok:#0f8a5a;--ok-bg:#e3f5ec;--warn:#a36a00;--warn-bg:#fdf1d8;--err:#c8412f;--err-bg:#fde6e2;--off:#6b7671;--off-bg:#eceeed;--plot:#1d5b47;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1513;--panel:#17201d;--ink:#e4ece8;--muted:#9aa9a3;--line:#2a3633;--brand:#2fd08e;
+--ok:#55d79c;--ok-bg:#15301f;--warn:#f0b44c;--warn-bg:#352a14;--err:#ff8a78;--err-bg:#3a1f1b;--off:#9aa9a3;--off-bg:#222c29;--plot:#7fd8b2;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:1180px;margin:0 auto;padding:28px 18px 70px;display:grid;gap:18px}
-h1{font-size:1.7rem;margin:0;letter-spacing:-.01em} h2{font-size:1.1rem;margin:0} h3{font-size:1rem;margin:0}
-p{margin:0} .muted{color:var(--muted)} .mono{font-family:var(--mono);font-size:13px}
-a{color:var(--brand-ink)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:22px 18px 60px;display:grid;gap:16px}
+h1{font-size:1.45rem;margin:0} h2{font-size:1rem;margin:0}
+p{margin:0} .muted{color:var(--muted)} .mono{font-family:var(--mono)}
 button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 14px}
-button:hover{border-color:var(--brand)} button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-button.primary{background:var(--brand);border-color:var(--brand);color:#05271a;font-weight:600}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
-.hero{display:flex;gap:24px;flex-wrap:wrap;align-items:end;justify-content:space-between}
-.nums{display:flex;gap:28px}
-.num b{display:block;font:700 1.7rem/1.1 var(--mono)} .num span{font-size:13px;color:var(--muted)}
-.num.bad b{color:var(--crit)} .num.good b{color:var(--good)}
-.nighthead{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
-.clock{font:700 1.2rem var(--mono);min-width:96px}
-#lanes{width:100%;display:block}
-#lanes .row{cursor:pointer} #lanes .row:hover .bg,#lanes .row.sel .bg{fill:var(--grid)}
-#lanes .mk{cursor:pointer}
-.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:8px}
-.legend i{display:inline-block;vertical-align:middle;margin-right:5px}
-.card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px}
-.headline{font-size:1.2rem;font-weight:700;margin:2px 0 4px}
-.charts{display:grid;gap:10px;margin-top:12px}
-.chart{position:relative} .chart svg{display:block;width:100%;height:auto;overflow:visible}
-.ct{font-size:12px;color:var(--muted)}
-.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font:12px/1.3 var(--mono);padding:4px 7px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-115%);display:none}
-.steps{display:grid;gap:10px}
-.step{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}
-.step .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--grid);color:var(--ink)}
-.step.ai .n{background:#dbeee5;color:#1d5b47} .step.do .n{background:var(--good-bg);color:var(--good)} .step.do.no .n{background:var(--crit-bg);color:var(--crit)} .step.do.ask .n{background:var(--warn-bg);color:var(--warn)}
-.step .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
-.quote{border-left:3px solid var(--plot);padding-left:10px;margin-top:3px}
-.when{font:600 12.5px var(--mono);color:var(--muted);margin:14px 0 6px;border-top:1px solid var(--line);padding-top:10px}
-.when:first-child{border-top:0;margin-top:0;padding-top:0}
-details{margin-top:6px} summary{cursor:pointer;color:var(--brand-ink);font-size:13px}
-pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border-radius:6px;padding:8px;font:11.5px/1.45 var(--mono);margin:6px 0 0;max-height:280px;overflow:auto}
-table{border-collapse:collapse;width:100%;font-size:12.5px} td,th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left} th{color:var(--muted);font-weight:600}
-td.r{font-family:var(--mono);text-align:right} .ok{color:var(--good);font-weight:600} .bad{color:var(--crit);font-weight:600}
-.morning{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
-.phone{background:#0b0f0e;border-radius:28px;padding:18px 14px;color:#e5efe9;display:grid;gap:9px;border:6px solid #222}
-.phone .hdr{font:600 12px var(--mono);color:#8fb3a3;text-align:center}
-.msg{background:#151d1a;border-radius:14px;padding:10px 12px;font:12.5px/1.5 var(--mono)}
-.msg .del{color:#ff9c8c} .msg .add{color:#8ff0bd} .msg .dim{color:#8fb3a3}
-.msg .btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-.msg button{background:#22302b;color:#e5efe9;border-color:#2f413b;padding:3px 10px;font:12px var(--mono)}
-.msg button.go{background:#2fd08e;color:#05271a;border-color:#2fd08e}
-.msg .res{margin-top:6px;color:#b9d6c9;font-family:system-ui;font-size:12.5px}
-.msg.quiet{background:transparent;border:1px dashed #2f413b;color:#8fb3a3}
-.more>summary{font-size:1rem;color:var(--ink);font-weight:600}
-.setup{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
-.setup>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;display:grid;gap:4px}
-input[type=number]{width:72px;font:inherit;padding:2px 6px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
-.real td:first-child{font-weight:600;white-space:nowrap}
-@media (max-width:900px){.card,.morning{grid-template-columns:1fr}.setup{grid-template-columns:1fr 1fr}.nums{gap:16px}}
+button:hover{border-color:var(--brand)} button:focus-visible,.tile:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+button.primary{background:var(--brand);border-color:var(--brand);color:#04261a;font-weight:600}
+.bar{display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.clockbox{display:flex;gap:10px;align-items:center}
+.clock{font:700 1.6rem var(--mono);min-width:120px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-width:110px}
+.stat b{display:block;font:700 1.35rem/1.1 var(--mono)} .stat span{font-size:12.5px;color:var(--muted)}
+.stat.ok b{color:var(--ok)} .stat.err b{color:var(--err)} .stat.save b{color:var(--ok)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--ok);border-radius:12px;padding:10px 12px;cursor:pointer;display:grid;gap:4px;transition:border-color .3s}
+.tile.warn{border-top-color:var(--warn)} .tile.err{border-top-color:var(--err);background:linear-gradient(var(--err-bg),var(--panel) 60%)} .tile.off{border-top-color:var(--off)}
+.tile.sel{outline:2px solid var(--ink);outline-offset:1px}
+.tile .name{font:700 14px var(--mono)} .tile .own{font-size:12.5px;color:var(--muted)}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;justify-self:start}
+.pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.err{background:var(--err-bg);color:var(--err)} .pill.off{background:var(--off-bg);color:var(--off)}
+.tile svg{width:100%;height:34px;display:block}
+.tile .nums{display:flex;justify-content:space-between;font:12.5px var(--mono);color:var(--muted)}
+.inbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;max-height:calc(100vh - 40px);overflow:auto;position:sticky;top:16px}
+.msg{border:1px solid var(--line);border-left:4px solid var(--err);border-radius:10px;padding:10px 12px;display:grid;gap:6px} .msg.new{animation:pop .35s ease}
+.msg.warn{border-left-color:var(--warn)} .msg.ok{border-left-color:var(--ok)}
+.msg .to{font-size:12.5px;color:var(--muted)} .msg .to b{color:var(--ink)}
+.msg .btns{display:flex;gap:6px;flex-wrap:wrap} .msg button{padding:3px 11px;font-size:13px}
+.msg .reply{font-size:13px;color:var(--ok);font-weight:600}
+@keyframes pop{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.msg{animation:none}}
+.detail{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.chart svg{width:100%;height:auto;display:block}
+.ct{font-size:12.5px;color:var(--muted)}
+.quote{border-left:3px solid var(--plot);padding-left:10px;font-size:14px}
+details{font-size:13px} summary{cursor:pointer;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:6px} td{padding:3px 6px;border-bottom:1px solid var(--line)}
+@media (max-width:1050px){.layout{grid-template-columns:1fr}.inbox{position:static;max-height:none}.tiles{grid-template-columns:repeat(2,1fr)}.detail{grid-template-columns:1fr}}
 </style></head><body><main>
 
-<header class="hero">
-  <div><h1>CostGuard · one night, eight GPU servers</h1>
-  <p class="muted" style="max-width:640px">Eight real training runs on 8×A100 servers, 10:14 PM to 7:14 AM. The engineer is asleep. Click any marker to see what happened, what the AI said, and what CostGuard did.</p></div>
-  <div class="nums">
-    <div class="num bad"><b id="nNo"></b><span>without CostGuard</span></div>
-    <div class="num good"><b id="nYes"></b><span>with CostGuard</span></div>
-    <div class="num"><b id="nAi"></b><span>AI calls · AI cost</span></div>
+<div class="bar">
+  <div><h1>CostGuard · GPU fleet monitor</h1><p class="muted">8 training servers overnight. When something goes wrong, the owner gets a message.</p></div>
+  <div class="clockbox"><span class="clock" id="clock" aria-live="off"></span><button class="primary" id="play">▶ Play the night</button><button id="skip">Skip to 7:14 AM</button></div>
+</div>
+<div class="stats" id="stats"></div>
+
+<div class="layout">
+  <div style="display:grid;gap:14px">
+    <div class="tiles" id="tiles"></div>
+    <section class="detail" id="detail" aria-live="polite"></section>
   </div>
-</header>
+  <aside class="inbox" aria-labelledby="inH"><h2 id="inH">Messages to owners</h2><div id="msgs" style="display:grid;gap:10px"></div></aside>
+</div>
 
-<section class="panel" aria-labelledby="nightH">
-  <div class="nighthead">
-    <h2 id="nightH">The night</h2>
-    <button id="replay" class="primary">▶ Replay the night</button>
-    <span class="clock" id="clock" aria-live="polite"></span>
-  </div>
-  <svg id="lanes"></svg>
-  <div class="legend" id="legend"></div>
-</section>
-
-<section class="panel card" id="card" aria-live="polite"></section>
-
-<section aria-labelledby="mH">
-  <h2 id="mH" style="margin-bottom:10px">7:14 AM · the one message you wake up to</h2>
-  <div class="morning">
-    <div class="phone" id="phone"></div>
-    <div class="panel" id="after"><h3>Tap a button</h3><p class="muted" style="margin-top:4px">Nothing restarts until you approve. Approve shows what the suggested command really did. We ran it.</p></div>
-  </div>
-</section>
-
-<details class="panel more"><summary>Before you sleep: “do not kill” locks and budget caps</summary>
-  <p class="muted" style="margin-top:6px">Change these and the whole night replays with your settings.</p>
-  <div class="setup" id="setup"></div>
-</details>
-
-<details class="panel more" id="real"><summary>What's real in this demo</summary>
-  <table class="real" style="margin-top:10px"><tbody id="realRows"></tbody></table>
-  <h3 style="margin-top:14px">Per server</h3>
-  <table style="margin-top:6px"><thead><tr><th>server</th><th>training run (real)</th><th>GPU trace (real, Microsoft Philly)</th><th>steps / simulated min</th></tr></thead><tbody id="srcRows"></tbody></table>
-  <h3 style="margin-top:14px">Real numbers for the pitch (Microsoft Philly trace, 117,325 jobs, Aug–Dec 2017)</h3>
-  <div id="philly" style="margin-top:6px"></div>
-</details>
+<details><summary>What's real in this demo</summary><div id="real" style="margin-top:8px;display:grid;gap:6px"></div></details>
 
 </main>
 <script>
 const DATA=/*__DATA__*/null;
 const N=DATA.night.minutes, PRICE=DATA.night.price_hr, CH=DATA.chance_loss, RU=DATA.rules, AI=DATA.ai;
-const RUNS=DATA.runs, byId=Object.fromEntries(RUNS.map(r=>[r.id,r]));
-const AI_PRICE={in:0.30,out:1.20}; // DeepSeek list price per 1M tokens (higher of the published figures; check before quoting)
-const S={t:N,locks:{},caps:{},morning:{},sel:{run:"a100-train-2"}};
-RUNS.forEach(r=>{S.locks[r.id]=!!r.default_lock;S.caps[r.id]=r.default_cap||400});
-const SHORT={collapse:"stops learning",slow_eval:"slow eval",finished:"finishes early",hung:"hangs",healthy:"healthy",drift:"slowly worsens",budget:"hits budget cap",collapse_locked:"stops learning · locked"};
-
+const RUNS=DATA.runs;
+const OWNER={"a100-train-1":"Priya","a100-train-2":"Maya","a100-train-3":"Leo","a100-train-4":"Jordan","a100-train-5":"Ana","a100-train-6":"Chen","a100-train-7":"Kofi","a100-train-8":"Sam"};
+const S={t:0,sel:"a100-train-2",replies:{}};
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const hm=m=>{const t=(22*60+14+Math.round(m))%1440,h=Math.floor(t/60),mm=t%60;return `${h%12||12}:${String(mm).padStart(2,"0")} ${h<12?"AM":"PM"}`};
-const usd=x=>"$"+(x>=100?Math.round(x).toLocaleString():x>=1?x.toFixed(2):x.toFixed(4));
-const stepAt=(r,m)=>Math.round(m*r.steps_per_min/100)*100;
+const usd=x=>"$"+(x>=100?Math.round(x).toLocaleString():x.toFixed(2));
 
-/* ---------- the prompt (identical to what was sent to DeepSeek) ---------- */
-function promptFor(r,m,reason){
-  const L=r.loss.filter(p=>p[0]<=m).slice(-8);
-  const lines=L.length?L.map(p=>`  ${hm(p[0])}  loss=${p[1]}  smoothed=${p[2].toFixed(3)}  grad_norm=${p[3]}  lr=${p[4]}`).join("\n"):"  (none)";
-  const g=r.gpu.slice(Math.max(0,Math.floor(m)-15),Math.floor(m)+1).filter(v=>v!=null);
-  const val=(r.val||[]).filter(p=>p[0]<=m).map(p=>`${hm(p[0])} ${p[1]}`).join(", ")||"none";
-  const ev=r.eval&&m>=r.eval.start?r.eval.progress.filter(p=>p[0]<=m).slice(-3).map(p=>`  ${hm(p[0])}  [eval] full validation ${p[1]}/${p[2]} running_loss=${p[3]}`).join("\n"):"";
-  const ck=r.checkpoints.filter(c=>c.minute<=m).slice(-1)[0];
-  const proc=r.story==="finished"?"exited (code 0)":"running";
-  const sys=`You are CostGuard's judge for one overnight training run. A free rule flagged it. Decide if the run is
-FAILED (no longer learning or stuck), HEALTHY (looks odd but is fine, e.g. a slow eval), FINISHED (done, GPUs idle)
-or UNSURE. You only see numbers, never code or data. You never act: plain code decides. Reply with JSON only:
-{"run_id","verdict":"failed|healthy|finished|unsure","action":"pause|keep|ask","reason","confidence":0-1,"fix":{"flag","from","to","why"}|null}`;
-  const user=`Run ${r.id}  command: ${r.cmd}
-Rule fired at ${hm(m)}: ${reason}
-Chance-level loss for this data (guessing letter frequencies): ${CH}
-Training process: ${proc}
-Last training-loss lines:
-${lines}${ev?"\nLast eval lines:\n"+ev:""}
-Validation loss so far: ${val}
-GPU busy % (last 15 min, mean of 8 GPUs): min ${Math.min(...g).toFixed(0)}, max ${Math.max(...g).toFixed(0)}, now ${g[g.length-1]?.toFixed(0)}
-Newest checkpoint: ${ck?ck.file+" at "+hm(ck.minute):"none"}
-Spend so far: ${"$"+(PRICE*m/60>=100?Math.round(PRICE*m/60).toLocaleString():(PRICE*m/60).toFixed(2))} at $${PRICE}/hr`;
-  return {sys,user};
-}
-
-/* ---------- agent: rule -> AI -> checkpoint check -> policy ---------- */
+/* ---- the agent (same logic as before): rule -> real AI answer -> checkpoint check -> policy ---- */
 function verify(r,m){
-  const cs=r.checkpoints.filter(c=>c.minute<=m); if(!cs.length) return {rows:[],chosen:null};
-  const best=Math.min(...cs.map(c=>c.val_loss)), rows=[]; let chosen=null;
-  for(const c of cs.slice().reverse()){
-    const why=!c.finite?"NaN weights":(c.dead_pct!=null&&c.dead_pct>RU.healthy_dead_pct_max)?(c.dead_pct>=90?"dead model":c.dead_pct+"% dead units"):(c.val_loss>best+RU.health_tol)?"loss too high":"";
-    rows.push({...c,healthy:!why,why}); if(!why){chosen=c;break}
+  const cs=r.checkpoints.filter(c=>c.minute<=m); if(!cs.length) return null;
+  const best=Math.min(...cs.map(c=>c.val_loss));
+  for(const c of cs.slice().reverse()) if(c.finite&&(c.dead_pct==null||c.dead_pct<=RU.healthy_dead_pct_max)&&c.val_loss<=best+RU.health_tol) return {c,skipped:cs.length-1-cs.indexOf(c)};
+  return null;
+}
+const LOCK={"a100-train-8":true}, CAP={"a100-train-7":150};
+function plan(r){
+  const capMin=CAP[r.id]?Math.ceil(CAP[r.id]/PRICE*60):Infinity;
+  const trig=r.flags.concat(capMin<N?[{minute:capMin,rule:"budget"}]:[]).sort((a,b)=>a.minute-b.minute);
+  const ev=[];
+  for(const f of trig){
+    const ans=f.rule==="budget"?null:AI.answers[`${r.id}@${f.minute}`].parsed;
+    if(ans&&ans.verdict==="healthy"){ev.push({m:f.minute,kind:"keep",ans});continue}
+    if(ans&&(!(ans.verdict==="failed"||ans.verdict==="finished")||ans.confidence<RU.min_confidence)){ev.push({m:f.minute,kind:"ask",ans});continue}
+    const v=verify(r,f.minute+1);
+    if(LOCK[r.id]){ev.push({m:f.minute+2,kind:"locked",ans,v});break}
+    ev.push({m:f.minute+2,kind:f.rule==="budget"?"budget":"pause",ans,v});break;
   }
-  return {rows,chosen};
+  return ev;
 }
-function fixCmd(r,ans,ck){
-  let cmd=r.cmd; const f=ans&&ans.fix;
-  const lr=f&&/lr/.test(f.flag)?String(parseFloat(f.to)):null;
-  if(lr) cmd=cmd.replace(/--lr \S+/,"--lr "+lr);
-  return {cmd:cmd+` --resume ckpt/${ck.file}`,lr,tested:lr?(r.fix_runs||{})[lr]:null};
-}
-function simulate(){
-  const out={};
-  for(const r of RUNS){
-    const capMin=S.caps[r.id]>0?Math.ceil(S.caps[r.id]/PRICE*60):Infinity;
-    const trig=r.flags.map(f=>({...f})).concat(capMin<N?[{minute:capMin,rule:"budget",detail:`spend reached your ${usd(S.caps[r.id])} budget cap`}]:[]).sort((a,b)=>a.minute-b.minute);
-    const dec=[]; let paused=null;
-    for(const f of trig){
-      if(paused!=null) break;
-      const m=f.minute, d={m,f};
-      if(f.rule!=="budget"){
-        const rec=AI.answers[`${r.id}@${f.minute}`]; d.ai=rec; d.ans=rec.parsed; d.pr=promptFor(r,m,f.detail);
-        d.cost=(rec.input_tokens*AI_PRICE.in+rec.output_tokens*AI_PRICE.out)/1e6;
-        const v=d.ans.verdict, c=+d.ans.confidence;
-        if(v==="healthy"){d.do="keep";dec.push(d);continue}
-        if(!(v==="failed"||v==="finished")||c<RU.min_confidence){d.do="ask";dec.push(d);continue}
-      }
-      d.v=verify(r,m+1);
-      d.checks=[["only stop + snapshot (no delete)",true],[f.rule==="budget"?"your budget cap was reached":`AI verdict ${d.ans.verdict}, confidence ${d.ans.confidence} ≥ ${RU.min_confidence}`,true],["a healthy checkpoint exists",!!d.v.chosen],["no “do not kill” lock",!S.locks[r.id]]];
-      if(d.checks.every(c=>c[1])){d.do="pause";d.at=m+2;paused=m+2}else d.do="blocked";
-      dec.push(d); if(d.do==="blocked") break;
-    }
-    out[r.id]={dec,paused};
-  }
-  return out;
-}
-let SIM=simulate();
-const spend=(r,t)=>PRICE*Math.min(t,SIM[r.id].paused??t)/60;
-const wasteFrom=r=>r.story==="finished"?r.finished_at:r.story==="hung"?r.hang_at:r.onset??null;
+const PLAN=Object.fromEntries(RUNS.map(r=>[r.id,plan(r)]));
+const pausedAt=r=>{const e=PLAN[r.id].find(e=>e.kind==="pause"||e.kind==="budget");return e&&S.replies[r.id]!=="undo"?e.m:null};
 
-/* ---------- swimlanes ---------- */
-const MK={keep:["#6b7d76","AI: fine, kept running"],ask:["#b7791f","AI unsure, asked you"],pause:["#0d7a50","paused safely"],blocked:["#c8412f","locked, not paused"]};
-function lanes(){
-  const W=1100,L=200,R=24,top=26,rowH=40,H=top+rowH*RUNS.length+6, X=m=>L+(W-L-R)*m/N, t=S.t;
-  let s=`<svg id="lanes" viewBox="0 0 ${W} ${H}" role="img" aria-label="Timeline of the eight servers through the night">`;
-  for(let hh=0;hh<=540;hh+=60){const m=hh+46; if(m>N)break; s+=`<line x1="${X(m)}" x2="${X(m)}" y1="${top-6}" y2="${H}" stroke="var(--grid)"/><text x="${X(m)}" y="14" font-size="12" text-anchor="middle" fill="var(--muted)">${hm(m).replace(":00 ","")}</text>`}
-  RUNS.forEach((r,i)=>{
-    const y=top+i*rowH, cy=y+rowH/2, sim=SIM[r.id], end=Math.min(t,sim.paused??N), w0=wasteFrom(r);
-    s+=`<g class="row ${S.sel.run===r.id?"sel":""}" data-run="${r.id}" tabindex="0" role="button" aria-label="${r.id}: ${SHORT[r.story]}"><rect class="bg" x="0" y="${y+2}" width="${W}" height="${rowH-4}" rx="8" fill="transparent"/>
-      <text x="10" y="${cy-2}" font-size="13.5" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="var(--ink)">${r.id}</text>
-      <text x="10" y="${cy+13}" font-size="12" fill="var(--muted)">${SHORT[r.story]}</text>`;
-    s+=`<rect x="${X(0)}" y="${cy-5}" width="${Math.max(0,X(end)-X(0))}" height="10" rx="5" fill="var(--bill)"/>`;
-    if(w0!=null&&end>w0) s+=`<rect x="${X(w0)}" y="${cy-5}" width="${X(end)-X(w0)}" height="10" rx="5" fill="var(--waste)"/>`;
-    if(sim.paused!=null&&t>sim.paused) s+=`<line x1="${X(sim.paused)}" x2="${X(t)}" y1="${cy}" y2="${cy}" stroke="var(--bill)" stroke-dasharray="2 5" stroke-width="2"/>`;
-    s+=`</g>`;
-    sim.dec.forEach((d,k)=>{ if(d.m>t) return;
-      const x=X(d.do==="pause"?d.at:d.m), [c]=MK[d.do], sel=S.sel.run===r.id&&S.sel.k===k;
-      s+=`<g class="mk" data-run="${r.id}" data-k="${k}" tabindex="0" role="button" aria-label="${r.id} ${MK[d.do][1]} at ${hm(d.m)}">
-        <circle cx="${x}" cy="${cy}" r="${sel?12:10}" fill="${c}" stroke="var(--panel)" stroke-width="2.5"/>
-        <text x="${x}" y="${cy+4}" font-size="11.5" text-anchor="middle" fill="#fff" font-weight="700">${{keep:"✓",ask:"?",pause:"Ⅱ",blocked:"!"}[d.do]}</text></g>`;
-    });
-    if(!sim.dec.length&&t>=N) s+=`<text x="${X(N)}" y="${cy-9}" font-size="11.5" text-anchor="end" fill="var(--muted)">no flags · no AI calls</text>`;
-  });
-  if(t<N) s+=`<line x1="${X(t)}" x2="${X(t)}" y1="${top-6}" y2="${H}" stroke="var(--ink)" stroke-width="1.5"/>`;
-  $("#lanes").outerHTML=s+`</svg>`;
-  document.querySelectorAll("#lanes .mk").forEach(g=>{const f=e=>{e.stopPropagation();S.sel={run:g.dataset.run,k:+g.dataset.k};render()};g.onclick=f;g.onkeydown=e=>{if(e.key==="Enter")f(e)}});
-  document.querySelectorAll("#lanes .row").forEach(g=>{const f=()=>{S.sel={run:g.dataset.run};render()};g.onclick=f;g.onkeydown=e=>{if(e.key==="Enter")f()}});
+/* ---- status of a tile at time t ---- */
+function status(r,t){
+  const p=pausedAt(r); if(p!=null&&t>=p) return ["off","Paused · saved"];
+  const lk=PLAN[r.id].find(e=>e.kind==="locked"); if(lk&&t>=lk.m) return ["err","Error · locked"];
+  if((r.onset!=null&&t>=r.onset)||(r.hang_at!=null&&t>=r.hang_at)) return ["err",r.hang_at!=null?"Error · hung":"Error · not learning"];
+  if(r.finished_at!=null&&t>=r.finished_at) return ["err","Idle · still billing"];
+  const ask=PLAN[r.id].find(e=>e.kind==="ask"); if(ask&&t>=ask.m) return ["warn","Warning · getting worse"];
+  if(r.eval&&t>=r.eval.start&&t<r.eval.end) return ["warn","Evaluating"];
+  return ["ok","Healthy"];
 }
-$("#legend").innerHTML=`<span><i style="width:22px;height:8px;border-radius:4px;background:var(--bill)"></i>billing</span><span><i style="width:22px;height:8px;border-radius:4px;background:var(--waste)"></i>billing, but wasted</span>`+
-  Object.values(MK).map(([c,l])=>`<span><i style="width:12px;height:12px;border-radius:50%;background:${c}"></i>${l}</span>`).join("");
-
-/* ---------- charts ---------- */
-function chart(el,{pts,ymin,ymax,cut,ref,refLabel,marks=[],fmt=v=>v,unit=""}){
-  const W=420,H=96,l=30,r=6,t=6,b=16, X=m=>l+(W-l-r)*m/N, Y=v=>t+(H-t-b)*(1-(Math.max(ymin,Math.min(ymax,v))-ymin)/(ymax-ymin));
-  let d="",pen=false,pm=-1;
-  for(const [m,v] of pts){ if(m>cut) break; if(v==null){pen=false;continue} if(m-pm>3)pen=false; pm=m; d+=(pen?"L":"M")+X(m).toFixed(1)+" "+Y(v).toFixed(1); pen=true;}
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(el.dataset.label)}">`;
-  for(const v of [ymin,ymax]) s+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${l-4}" y="${Y(v)+3}" font-size="9.5" text-anchor="end" fill="var(--muted)">${fmt(v)}</text>`;
-  for(const hh of [0,180,360]) s+=`<text x="${X(hh+46)}" y="${H-3}" font-size="9.5" text-anchor="middle" fill="var(--muted)">${hm(hh+46).replace(":00","").replace(" ","")}</text>`;
-  if(ref!=null) s+=`<line x1="${l}" x2="${W-r}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="var(--muted)" stroke-dasharray="4 3"/><text x="${W-r}" y="${Y(ref)-3}" font-size="9.5" text-anchor="end" fill="var(--muted)">${refLabel}</text>`;
-  s+=`<path d="${d}" fill="none" stroke="var(--plot)" stroke-width="1.7" stroke-linejoin="round"/>`;
-  marks.forEach(mk=>{s+=`<line x1="${X(mk.m)}" x2="${X(mk.m)}" y1="${t}" y2="${H-b}" stroke="${mk.c}" stroke-width="1.5"/>`});
-  s+=`<circle class="dot" r="3.5" fill="var(--plot)" visibility="hidden"/><rect x="${l}" y="0" width="${W-l-r}" height="${H}" fill="transparent" class="hit"/></svg><div class="tip"></div>`;
-  el.querySelector(".plot").innerHTML=s;
-  const svg=el.querySelector("svg"),tip=el.querySelector(".tip"),dot=svg.querySelector(".dot"),vis=pts.filter(p=>p[0]<=cut&&p[1]!=null);
-  svg.querySelector(".hit").onmousemove=e=>{const bb=svg.getBoundingClientRect(),m=((e.clientX-bb.left)/bb.width*W-l)/(W-l-r)*N;
-    let best=null;for(const p of vis)if(!best||Math.abs(p[0]-m)<Math.abs(best[0]-m))best=p;
-    if(!best||Math.abs(best[0]-m)>20){tip.style.display="none";dot.setAttribute("visibility","hidden");return}
-    dot.setAttribute("cx",X(best[0]));dot.setAttribute("cy",Y(best[1]));dot.setAttribute("visibility","visible");
-    tip.style.display="block";tip.style.left=(X(best[0])/W*100)+"%";tip.style.top=(Y(best[1])/H*100)+"%";tip.textContent=`${hm(best[0])} · ${fmt(best[1])}${unit}`};
-  svg.querySelector(".hit").onmouseleave=()=>{tip.style.display="none";dot.setAttribute("visibility","hidden")};
+const cut=(r,t)=>Math.min(t,pausedAt(r)??t);
+function spark(pts,c,ymin,ymax,ref){
+  const W=200,H=34,X=m=>W*m/N,Y=v=>2+(H-4)*(1-(Math.max(ymin,Math.min(ymax,v))-ymin)/(ymax-ymin));
+  let d="",pen=false,pm=-1; for(const [m,v] of pts){if(m>c)break;if(v==null){pen=false;continue}if(m-pm>3)pen=false;pm=m;d+=(pen?"L":"M")+X(m).toFixed(1)+" "+Y(v).toFixed(1);pen=true}
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${ref!=null?`<line x1="0" x2="${W}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="var(--muted)" stroke-dasharray="3 3" stroke-width=".8" vector-effect="non-scaling-stroke"/>`:""}<path d="${d}" fill="none" stroke="var(--plot)" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
-/* ---------- the card ---------- */
-function whatHappened(r){
-  const v=r.val||[];
-  return ({collapse:()=>`Learning rate 0.1 was too high. From ${hm(r.onset)} the loss sat at the “guessing letter frequencies” level (${CH}): the model stopped learning, but its 8 GPUs stayed ~${Math.round(r.gpu[Math.floor(r.onset)+5])}% busy.`,
-    collapse_locked:()=>`Same failure as a100-train-2 (lr 0.1), from ${hm(r.onset)}. But you locked this run “do not kill” before bed.`,
-    slow_eval:()=>`A healthy run. From ${hm(r.eval.start)} to ${hm(r.eval.end)} it ran a full validation pass: no training-loss lines and GPUs at 0%. It looks dead, but it isn't.`,
-    finished:()=>`Training finished at ${hm(r.finished_at)} and the script exited. The server kept billing with all 8 GPUs at 0%.`,
-    hung:()=>`The run was learning fine, then hung at ${hm(r.hang_at)}: no output, GPUs at 0%, process still alive. It would have sat like that until morning.`,
-    healthy:()=>`Trained normally all night${v.length?` (val loss ${v[v.length-1][1]})`:""}. Nothing looked wrong, so the AI was never called.`,
-    drift:()=>`Learning rate 0.03 was too high, so validation loss crept up for hours (${v[0][1]} → ${v[v.length-1][1]}). Early on it was unclear; later it was obvious.`,
-    budget:()=>`A healthy run, but you set a ${usd(S.caps[r.id])} budget cap for the night.`})[r.story]();
+/* ---- render ---- */
+function renderTiles(){
+  $("#tiles").innerHTML=RUNS.map(r=>{
+    const t=S.t,[cls,txt]=status(r,t),c=cut(r,t),g=r.gpu[Math.floor(c)]??0,on=pausedAt(r)==null||t<pausedAt(r);
+    return `<div class="tile ${cls} ${S.sel===r.id?"sel":""}" data-id="${r.id}" tabindex="0" role="button" aria-label="${r.id}, ${txt}">
+      <div class="name">${r.id}</div><div class="own">owner: ${OWNER[r.id]}</div><span class="pill ${cls}">${txt}</span>
+      ${spark(r.loss.map(x=>[x[0],x[2]]),c,1.4,4.6,CH)}
+      <div class="nums"><span>GPU ${on?Math.round(g):0}%</span><span>${on?usd(PRICE)+"/hr":"$0/hr"}</span></div></div>`}).join("");
+  document.querySelectorAll(".tile").forEach(el=>{const f=()=>{S.sel=el.dataset.id;render()};el.onclick=f;el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}}});
 }
-function renderCard(){
-  const r=byId[S.sel.run], sim=SIM[r.id], t=S.t;
-  const vis=sim.dec.filter(d=>d.m<=t), last=vis[vis.length-1];
-  const head=!last?`${r.id} · ${sim.dec.length?"nothing yet":"no action needed"}`:last.do==="pause"&&t>=last.at?`${hm(last.at)} · ${r.id} paused safely`:last.do==="blocked"?`${hm(last.m)} · ${r.id} NOT paused (locked)`:last.do==="ask"?`${hm(last.m)} · ${r.id}: unsure, asked you`:last.do==="keep"?`${hm(last.m)} · ${r.id} kept running`:`${hm(last.m)} · ${r.id} flagged`;
-  const mk=vis.map(d=>({m:d.do==="pause"?d.at:d.m,c:MK[d.do][0]})), cut=Math.min(t,sim.paused??N);
-  const steps=vis.map(d=>{
-    const ruleTxt=d.f.rule==="budget"?`Budget: ${esc(d.f.detail)}.`:`${esc(d.f.detail[0].toUpperCase()+d.f.detail.slice(1))}.`;
-    const aiTxt=d.ans?`<div class="step ai"><div class="n">2</div><div><div class="k">AI · DeepSeek, real answer · ${esc(d.ans.verdict.toUpperCase())} · ${Math.round(d.ans.confidence*100)}% sure</div><p class="quote">${esc(d.ans.reason)}</p>
-      <details><summary>What it saw and said · ${d.ai.input_tokens}+${d.ai.output_tokens} tokens · ${d.ai.seconds}s · ${usd(d.cost)}</summary><pre>${esc(d.pr.user)}</pre><pre>${esc(d.ai.raw)}</pre></details></div></div>`:`<div class="step ai"><div class="n">2</div><div><div class="k">AI · not needed</div><p>The budget cap is your own rule.</p></div></div>`;
-    let doTxt="";
-    if(d.do==="keep") doTxt=`<b>Kept running.</b>${r.naive_kill?` A fixed-threshold script (GPU under 30% for 15 min) would have killed it at ${hm(r.naive_kill)}.`:""}`;
-    else if(d.do==="ask") doTxt=`<b>Didn't touch it.</b> ${Math.round(d.ans.confidence*100)}% sure is below the ${Math.round(RU.min_confidence*100)}% bar, so it only goes in your morning message.`;
-    else {
-      const ck=d.v.chosen, rej=d.v.rows.length-1;
-      doTxt=d.do==="pause"?`<b>Snapshot, then paused at ${hm(d.at)}.</b> Resume point: <span class="mono">${ck.file}</span>${rej?`. The ${rej} newer checkpoint${rej>1?"s were":" was"} saved fine but failed the health check`:""}.${d.ans&&d.ans.action!=="pause"?` (The AI suggested “${esc(d.ans.action)}”, but the policy pauses finished runs whose process has exited.)`:""}`
-        :`<b>Blocked by your “do not kill” lock.</b> It keeps billing. Safe checkpoint noted: <span class="mono">${ck?ck.file:"none"}</span>.`;
-      const rows=d.v.rows, show=rows.length>4?[...rows.slice(0,2),null,rows[rows.length-1]]:rows;
-      doTxt+=`<details><summary>Checkpoint check and policy</summary><table><tbody>${show.map(c=>c?`<tr><td class="mono">${c.file}</td><td class="r">${c.dead_pct==null?"":c.dead_pct+"% dead"}</td><td class="r">val ${c.val_loss}</td><td class="${c.healthy?"ok":"bad"}">${c.healthy?"✓ healthy":"✗ "+c.why}</td></tr>`:`<tr><td colspan="4" class="muted">… ${rows.length-3} more unhealthy</td></tr>`).join("")}</tbody></table>
-        <table style="margin-top:6px"><tbody>${d.checks.map(c=>`<tr><td>${esc(c[0])}</td><td class="${c[1]?"ok":"bad"}">${c[1]?"✓":"✗"}</td></tr>`).join("")}</tbody></table></details>`;
-    }
-    return `<p class="when">${hm(d.m)}</p><div class="steps"><div class="step"><div class="n">1</div><div><div class="k">Free rule</div><p>${ruleTxt}</p></div></div>${aiTxt}
-      <div class="step do ${d.do==="blocked"?"no":d.do==="ask"?"ask":""}"><div class="n">3</div><div><div class="k">CostGuard (plain code decides)</div><p>${doTxt}</p></div></div></div>`;
-  }).join("");
-  $("#card").innerHTML=`<div><div class="muted mono">$ ${esc(r.cmd)}</div><p class="headline">${head}</p><p>${whatHappened(r)}</p>
-    <div class="charts"><div class="chart" data-label="training loss"><div class="ct">Training loss (smoothed) · dashed line = chance level</div><div class="plot"></div></div>
-    <div class="chart" data-label="GPU busy"><div class="ct">GPU busy %, mean of 8 GPUs · real Philly job …${r.philly.jobid.split("_").pop()}</div><div class="plot"></div></div></div>
-    <p class="muted" style="font-size:12.5px;margin-top:6px">Spent ${usd(spend(r,t))}${sim.paused!=null&&t>=sim.paused?` · avoided ${usd(PRICE*(N-sim.paused)/60)}`:""}</p></div>
-    <div>${steps||`<p class="muted">${sim.dec.length?"Nothing has happened on this server yet at "+hm(t)+".":"No rule fired on this server all night, so the AI was never called."}</p>`}</div>`;
-  const [lc,gc]=document.querySelectorAll("#card .chart");
-  chart(lc,{pts:r.loss.map(x=>[x[0],x[2]]),ymin:1.4,ymax:4.6,cut,ref:CH,refLabel:"chance "+CH,marks:mk,fmt:v=>(+v).toFixed(2)});
-  chart(gc,{pts:r.gpu.map((v,i)=>[i,v]),ymin:0,ymax:100,cut,marks:mk,fmt:v=>Math.round(v),unit:"%"});
+function renderStats(){
+  const t=S.t, st=RUNS.map(r=>status(r,t)[0]);
+  const saved=RUNS.reduce((a,r)=>{const p=pausedAt(r);return a+(p!=null&&t>=p?PRICE*(t-p)/60:0)},0);
+  const spent=RUNS.reduce((a,r)=>a+PRICE*cut(r,t)/60,0);
+  $("#stats").innerHTML=`<div class="stat ok"><b>${st.filter(s=>s==="ok").length}</b><span>healthy</span></div>
+   <div class="stat err"><b>${st.filter(s=>s==="err"||s==="warn").length}</b><span>need attention</span></div>
+   <div class="stat"><b>${st.filter(s=>s==="off").length}</b><span>paused safely</span></div>
+   <div class="stat"><b>${usd(spent)}</b><span>spent tonight</span></div>
+   <div class="stat save"><b>${usd(saved)}</b><span>saved so far</span></div>`;
 }
+function message(r,e){
+  const o=OWNER[r.id], ck=e.v&&e.v.c, rep=S.replies[r.id], k=`${r.id}`;
+  const lr=e.ans&&e.ans.fix&&/lr/.test(e.ans.fix.flag)?String(parseFloat(e.ans.fix.to)):null;
+  const save=PRICE*(N-e.m)/60;
+  let cls="err",body="",btns="";
+  if(e.kind==="pause"&&r.story==="finished"){cls="ok";body=`<b>${r.id} finished</b> at ${hm(r.finished_at)} and was sitting idle (GPUs 0%). I paused it. Final checkpoint <span class="mono">${ck.file}</span> is saved. Saves ~${usd(save)} by morning.`;btns=`<button data-a="ok">👍 OK</button><button data-a="undo">Undo</button>`}
+  else if(e.kind==="pause"&&r.story==="hung"){body=`<b>${r.id} is stuck.</b> No output since ${hm(r.hang_at)} and GPUs at 0%. I paused it to stop the bill. Restart from <span class="mono">${ck.file}</span>?`;btns=`<button class="primary" data-a="restart">Restart</button><button data-a="undo">Undo</button>`}
+  else if(e.kind==="pause"){body=`<b>${r.id} stopped learning</b> (since ${hm(r.onset)}), but the GPUs were still ${Math.round(r.gpu[Math.floor(e.m)])}% busy. I paused it. Safe checkpoint: <span class="mono">${ck.file}</span>.${lr?` Suggested fix: <span class="mono">--lr ${lr}</span>.`:""}`;btns=`<button class="primary" data-a="restart">Restart with fix</button><button data-a="undo">Undo</button>`}
+  else if(e.kind==="budget"){cls="warn";body=`<b>${r.id} reached your ${usd(CAP[r.id])} budget.</b> It was healthy, so I saved checkpoint <span class="mono">${ck.file}</span> and paused it.`;btns=`<button class="primary" data-a="resume">Resume</button><button data-a="ok">Leave paused</button>`}
+  else if(e.kind==="locked"){body=`<b>${r.id} stopped learning</b> (since ${hm(r.onset)}). It's marked <b>do not kill</b>, so I left it running. Safe checkpoint: <span class="mono">${ck.file}</span>.`;btns=`<button class="primary" data-a="pausenow">Pause it now</button><button data-a="ok">Keep running</button>`}
+  else if(e.kind==="ask"){cls="warn";body=`<b>${r.id} may be going wrong:</b> validation loss went up 3 checks in a row. I'm not sure yet (${Math.round(e.ans.confidence*100)}%), so I didn't touch it.`;btns=`<button data-a="pausenow">Pause it</button><button data-a="ok">It's fine</button>`}
+  const replyTxt={ok:"Got it.",undo:"Restarted as it was.",restart:`Restarting from ${ck?ck.file:""}${lr?` with --lr ${lr}`:""}.`,resume:"Resumed.",pausenow:"Paused."}[rep];
+  return `<div class="msg ${cls}" data-id="${r.id}"><div class="to">To <b>@${o}</b> · ${hm(e.m)}</div><p>${body}</p>${rep?`<div class="reply">${o}: ${esc(replyTxt)}</div>`:`<div class="btns">${btns}</div>`}</div>`;
+}
+const SEEN=new Set(); let msgKey="";
+function renderMsgs(){
+  const list=RUNS.flatMap(r=>PLAN[r.id].filter(e=>e.kind!=="keep"&&e.m<=S.t).map(e=>({r,e}))).sort((a,b)=>b.e.m-a.e.m);
+  const key=list.map(x=>x.r.id+x.e.m).join()+JSON.stringify(S.replies);
+  if(key===msgKey) return; msgKey=key;
+  $("#msgs").innerHTML=list.length?list.map(x=>{const k=x.r.id+"@"+x.e.m, h=message(x.r,x.e); if(SEEN.has(k)) return h; SEEN.add(k); return h.replace('class="msg ','class="msg new ')}).join(""):`<p class="muted">No messages. Everyone is asleep and everything is fine.</p>`;
+  document.querySelectorAll(".msg button").forEach(b=>b.onclick=()=>{S.replies[b.closest(".msg").dataset.id]=b.dataset.a;render()});
+}
+function chart(pts,c,ymin,ymax,ref,label,unit){
+  const W=420,H=110,l=30,X=m=>l+(W-l-6)*m/N,Y=v=>6+(H-24)*(1-(Math.max(ymin,Math.min(ymax,v))-ymin)/(ymax-ymin));
+  let d="",pen=false,pm=-1; for(const [m,v] of pts){if(m>c)break;if(v==null){pen=false;continue}if(m-pm>3)pen=false;pm=m;d+=(pen?"L":"M")+X(m).toFixed(1)+" "+Y(v).toFixed(1);pen=true}
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">`;
+  for(const v of [ymin,ymax]) s+=`<line x1="${l}" x2="${W-6}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-4}" y="${Y(v)+3}" font-size="10" text-anchor="end" fill="var(--muted)">${v}${unit}</text>`;
+  for(const hh of [46,226,406]) s+=`<text x="${X(hh)}" y="${H-3}" font-size="10" text-anchor="middle" fill="var(--muted)">${hm(hh).replace(":00","")}</text>`;
+  if(ref!=null) s+=`<line x1="${l}" x2="${W-6}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="var(--muted)" stroke-dasharray="4 3"/><text x="${W-6}" y="${Y(ref)-3}" font-size="10" text-anchor="end" fill="var(--muted)">not learning</text>`;
+  return s+`<path d="${d}" fill="none" stroke="var(--plot)" stroke-width="1.8"/></svg>`;
+}
+function renderDetail(){
+  const r=RUNS.find(x=>x.id===S.sel), t=S.t, c=cut(r,t), [cls,txt]=status(r,t);
+  const evs=PLAN[r.id].filter(e=>e.m<=t&&e.ans);
+  $("#detail").innerHTML=`<div><h2 class="mono">${r.id} <span class="pill ${cls}" style="font-family:system-ui">${txt}</span></h2><p class="muted" style="font-size:13px">owner ${OWNER[r.id]} · <span class="mono">${esc(r.cmd)}</span></p>
+    <div class="chart" style="margin-top:8px"><div class="ct">Training loss</div>${chart(r.loss.map(x=>[x[0],x[2]]),c,1.4,4.6,CH,"training loss","")}</div>
+    <div class="chart"><div class="ct">GPU busy</div>${chart(r.gpu.map((v,i)=>[i,v]),c,0,100,null,"GPU busy","%")}</div></div>
+    <div style="display:grid;gap:10px;align-content:start">${evs.length?evs.map(e=>`<div><div class="ct">${hm(e.m)} · the AI (DeepSeek) said: ${esc(e.ans.verdict)}, ${Math.round(e.ans.confidence*100)}% sure</div><p class="quote">${esc(e.ans.reason)}</p></div>`).join(""):`<p class="muted">Nothing unusual on this server${t<N?" yet":""}. CostGuard only asks the AI when a simple rule notices something.</p>`}
+    ${PLAN[r.id].some(e=>e.kind==="keep"&&e.m<=t)?`<p style="font-size:13.5px"><b>No message sent:</b> the AI saw it was a slow evaluation, not a crash. A simple “GPU low for 15 min” alarm would have woken ${OWNER[r.id]} up for nothing.</p>`:""}</div>`;
+}
+function render(){ $("#clock").textContent=hm(S.t); renderStats(); renderTiles(); renderMsgs(); renderDetail(); }
 
-/* ---------- morning ---------- */
-function msgFor(r){
-  const sim=SIM[r.id], dec=sim.dec, last=dec[dec.length-1], ch=S.morning[r.id];
-  if(!dec.length) return null;
-  if(last.do==="keep") return `<div class="msg quiet">${r.id}: looked stuck at ${hm(last.m)}, was a slow eval. Left alone.</div>`;
-  if(last.do==="ask") return `<div class="msg">${r.id}: not sure, didn't touch it.<br><span class="dim">${esc(last.ans.reason)}</span>${ch?`<div class="res">${ch==="pausenow"?"Paused at your request.":"Kept running."}</div>`:`<div class="btns"><button class="go" data-m="${r.id}:pausenow">Pause now</button><button data-m="${r.id}:keep">Keep</button></div>`}</div>`;
-  const ck=last.v.chosen;
-  if(last.do==="blocked") return `<div class="msg"><b>${r.id}: NOT paused (your lock)</b><br>Not learning since ${hm(r.onset)} · billed ${usd(PRICE*(N-last.m)/60)} since<br><span class="dim">safe checkpoint: ${ck?ck.file:"none"}</span></div>`;
-  const saved=PRICE*(N-last.at)/60, why=last.f.rule==="budget"?"budget cap":{collapse:"stopped learning",drift:"stopped learning",finished:"finished, GPUs idle",hung:"hung, GPUs idle"}[r.story];
-  const fx=last.f.rule==="budget"||r.story==="finished"?null:fixCmd(r,last.ans,ck);
-  const diff=fx?`<br><span class="del">- ${esc(r.cmd)}</span><br><span class="add">+ ${esc(fx.cmd)}</span>`:"";
-  const go=fx?"Approve":last.f.rule==="budget"?"Resume":"OK";
-  return `<div class="msg">Paused <b>${r.id}</b> (${why}) · saved ~${usd(saved)}<br><span class="dim">checkpoint ${ck.file} verified</span>${diff}${ch?`<div class="res">${esc({approve:fx?"Approved. Relaunching.":last.f.rule==="budget"?"Resumed.":"Left off. Snapshot kept 7 days.",whitelist:"Whitelisted. Restarted as it was.",undo:"Undone. Restarted as it was."}[ch])}</div>`:`<div class="btns"><button class="go" data-m="${r.id}:approve">${go}</button><button data-m="${r.id}:whitelist">Whitelist</button><button data-m="${r.id}:undo">Undo</button></div>`}</div>`;
-}
-function renderMorning(){
-  const msgs=RUNS.map(msgFor).filter(Boolean), quiet=RUNS.filter(r=>!SIM[r.id].dec.length).map(r=>r.id);
-  const saved=RUNS.reduce((a,r)=>a+(SIM[r.id].paused!=null?PRICE*(N-SIM[r.id].paused)/60:0),0);
-  $("#phone").innerHTML=`<div class="hdr">COSTGUARD · 7:14 AM</div><div class="msg"><b>Overnight: saved ${usd(saved)}.</b> ${RUNS.filter(r=>SIM[r.id].paused!=null).length} servers paused. Nothing restarted without you.</div>`+msgs.join("")+(quiet.length?`<div class="msg quiet">${quiet.join(", ")}: fine all night.</div>`:"");
-  document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{const [id,a]=b.dataset.m.split(":");S.morning[id]=a;renderMorning();renderAfter(id,a)});
-}
-function renderAfter(id,a){
-  const r=byId[id], dec=SIM[id].dec, last=dec[dec.length-1], el=$("#after");
-  if(a==="pausenow"||a==="keep"){el.innerHTML=`<h3>${id}: ${a==="keep"?"keeps running":"paused"}</h3><p style="margin-top:4px">You decided, not the AI.</p>`;return}
-  if(a!=="approve"){el.innerHTML=`<h3>${id} restarted as it was</h3><p style="margin-top:4px">${a==="whitelist"?`This pattern won't pause ${id} again; it will only notify.`:"Billing resumes."} Every pause and undo is logged.</p>`;return}
-  const fx=last.f.rule==="budget"||r.story==="finished"?null:fixCmd(r,last.ans,last.v.chosen);
-  if(fx&&fx.tested){
-    const orig=(r.val||[]).map(p=>[Math.round(p[0]*r.steps_per_min/5000)*5000,p[1]]);
-    const rows=fx.tested.filter(p=>p[0]%10000===0), vals=fx.tested.map(p=>p[1]), lo=Math.min(...vals), hi=Math.max(...vals);
-    const alt=fx.lr!=="0.003"&&r.fix_runs["0.003"]?r.fix_runs["0.003"].map(p=>p[1]):null;
-    el.innerHTML=`<h3>Approved · <span class="mono">${esc(fx.cmd.replace("python train.py ",""))}</span></h3>
-      <p style="margin:6px 0 8px">The AI's suggestion (lr ${fx.lr}) plus CostGuard's verified checkpoint. <b>We actually ran it.</b> Validation loss:</p>
-      <table><thead><tr><th>step</th><th>original run</th><th>after the fix</th></tr></thead><tbody>${rows.map(p=>{const o=(orig.find(q=>q[0]===p[0])||[])[1];return `<tr><td class="r">${p[0].toLocaleString()}</td><td class="r">${o??"—"}</td><td class="r ok">${p[1]}</td></tr>`}).join("")}</tbody></table>
-      <p style="margin-top:6px">After the fix: ${lo}–${hi}, instead of ending at or above chance (${CH}).${alt?` It still drifts up late; we also ran lr 0.003, which holds at ${Math.min(...alt)}–${Math.max(...alt)}. The AI's fix is a good start, not the last word.`:""}</p>`;
-  } else if(fx) el.innerHTML=`<h3>Approved · relaunched from <span class="mono">${last.v.chosen.file}</span></h3><p style="margin-top:4px">${r.story==="hung"?`Only ${stepAt(r,r.loss[r.loss.length-1][0])-last.v.chosen.step} steps are repeated. Worth checking the data loader / NCCL logs for why it hung.`:"Resumed."}</p>`;
-  else el.innerHTML=`<h3>${id}</h3><p style="margin-top:4px">${last.f.rule==="budget"?`Resumed from ${last.v.chosen.file}.`:"Stays stopped. Snapshot kept 7 days."}</p>`;
-}
-
-/* ---------- settings, totals, real ---------- */
-function buildSetup(){
-  $("#setup").innerHTML=RUNS.map(r=>`<div><b class="mono">${r.id}</b><label><input type="checkbox" data-lock="${r.id}" ${S.locks[r.id]?"checked":""}> do not kill</label><label>cap $<input type="number" min="0" step="10" value="${S.caps[r.id]}" data-cap="${r.id}"></label></div>`).join("");
-  document.querySelectorAll("[data-lock]").forEach(i=>i.onchange=()=>{S.locks[i.dataset.lock]=i.checked;recompute()});
-  document.querySelectorAll("[data-cap]").forEach(i=>i.oninput=()=>{S.caps[i.dataset.cap]=+i.value||0;recompute()});
-}
-function recompute(){SIM=simulate();S.morning={};$("#after").innerHTML=`<h3>Tap a button</h3>`;render()}
-function totals(){
-  const no=RUNS.length*PRICE*N/60, yes=RUNS.reduce((a,r)=>a+spend(r,N),0);
-  const calls=RUNS.flatMap(r=>SIM[r.id].dec.filter(d=>d.ans)), cost=calls.reduce((a,d)=>a+d.cost,0);
-  $("#nNo").textContent=usd(no); $("#nYes").textContent=usd(yes); $("#nAi").textContent=`${calls.length} · ${usd(cost)}`;
-}
-function render(){ $("#clock").textContent=hm(S.t); lanes(); renderCard(); totals(); renderMorning(); }
 let timer=null;
-$("#replay").onclick=()=>{clearInterval(timer);S.t=0;render();timer=setInterval(()=>{const t0=S.t;S.t=Math.min(N,S.t+3);
-  const hit=RUNS.flatMap(r=>SIM[r.id].dec.map((d,k)=>({r:r.id,k,m:d.do==="pause"?d.at:d.m}))).filter(x=>x.m>t0&&x.m<=S.t).pop();
-  if(hit)S.sel={run:hit.r,k:hit.k}; render(); if(S.t>=N)clearInterval(timer)},50)};
+function play(){ clearInterval(timer); if(S.t>=N) {S.t=0;S.replies={};SEEN.clear()}
+  $("#play").textContent="❚❚ Pause"; timer=setInterval(()=>{S.t=Math.min(N,S.t+2);render();if(S.t>=N)stop()},60); }
+function stop(){clearInterval(timer);timer=null;$("#play").textContent=S.t>=N?"↺ Replay":"▶ Play the night"}
+$("#play").onclick=()=>timer?stop():play();
+$("#skip").onclick=()=>{stop();S.t=N;render();$("#play").textContent="↺ Replay"};
 
-function buildReal(){
-  const A=byId["a100-train-2"],B=byId["a100-train-1"],rng=a=>`${Math.min(...a.map(p=>p[1]))}–${Math.max(...a.map(p=>p[1]))}`;
-  const rows=[
-   ["AI answers","<b>Real.</b> Each prompt was sent once to "+esc(AI.provider)+" (<span class='mono'>"+esc(AI.model)+"</span>, temperature 0) on "+AI.recorded_at.slice(0,10)+" and the answers were recorded. A public page can't hold an API key, so they are replayed, not live. Plain code still decides: verdict, confidence ≥ "+RU.min_confidence+", a healthy checkpoint, no lock."],
-   ["Training loss, val loss, grad norm, lr","<b>Real.</b> "+RUNS.length+" runs of a character-level language model (numpy MLP, Adam, fp16-rounded matmuls) on Tiny Shakespeare that we trained. lr 0.1 really collapses the model to the chance level ("+CH+"), 0.03 really drifts, and 3e-3 trains well."],
-   ["Checkpoints and their health","<b>Real.</b> Every checkpoint file was loaded and re-evaluated: NaN check, share of dead ReLU units, validation loss."],
-   ["The fixes","<b>Real.</b> We ran the restarts: a100-train-2 from step_6000 at lr 0.01 ("+rng(A.fix_runs["0.01"])+") and 0.003 ("+rng(A.fix_runs["0.003"])+"); a100-train-6 from step_10000 at lr 0.003 ("+rng(byId["a100-train-6"].fix_runs["0.003"])+")."],
-   ["Slow eval","<b>Real.</b> A full validation pass ("+B.eval.batches+" batches) on the real step-"+B.eval.step.toLocaleString()+" checkpoint, timed to a real GPU dip."],
-   ["GPU utilization","<b>Real.</b> Per-minute nvidia-smi from "+RUNS.length+" 8-GPU jobs in Microsoft's Philly cluster (2017), replayed from each job's launch minute."],
-   ["Clock mapping","<b>Chosen.</b> The runs were small CPU runs, so their steps are spread evenly over the night (rates below)."],
-   ["Prices","<b>Public list prices.</b> $"+PRICE+"/hr: "+DATA.night.price_note+" AI cost at DeepSeek's list price ($"+AI_PRICE.in+" / $"+AI_PRICE.out+" per 1M tokens, the higher published figure)."],
-   ["Cloud API, process state, phone message","<b>Simulated.</b>"]];
-  $("#realRows").innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
-  $("#srcRows").innerHTML=RUNS.map(r=>`<tr><td class="mono">${r.id}</td><td class="mono">${esc(r.cmd.replace("python train.py ",""))}</td><td>…${r.philly.jobid.split("_").pop()} · ${r.philly.status} · ${r.philly.start.slice(0,16)} · ${r.philly.hours} h</td><td class="r">${r.steps_per_min}</td></tr>`).join("");
-  const P=DATA.philly_stats,o=P.overnight,sh=P.gpu_hours_share;
-  $("#philly").innerHTML=`<ul style="margin:0;padding-left:18px"><li><b>${Math.round(sh.Failed*100)}%</b> of all GPU-hours went to jobs that ended <b>Failed</b> and <b>${Math.round(sh.Killed*100)}%</b> to <b>Killed</b> jobs; ${Math.round(sh.Pass*100)}% to jobs that passed.</li>
-   <li>Of ${o.robust_jobs} overnight 8-GPU jobs, <b>${o.robust_idle_hour_jobs} (${Math.round(o.robust_idle_hour_jobs/o.robust_jobs*100)}%)</b> held all 8 GPUs under 5% busy for an hour or more; <b>${Math.round(o.robust_idle_minute_share*100)}%</b> of their GPU-minutes were under 5%.</li></ul>
-   <p class="muted" style="font-size:12px;margin-top:6px">Jeon et al., USENIX ATC 2019; github.com/msr-fiddle/philly-traces. Scripts: <span class="mono">src/costguard/pipeline/</span>.</p>`;
-}
-buildSetup(); buildReal(); render();
+$("#real").innerHTML=[
+ "<b>Real:</b> loss curves and checkpoints from 8 small language-model training runs we did (Tiny Shakespeare); GPU usage from 8 real jobs in Microsoft's Philly GPU cluster trace; the AI's answers, which DeepSeek gave once to these exact signals ("+AI.recorded_at.slice(0,10)+") and are replayed here.",
+ "<b>Simulated:</b> the clock (runs spread over one night), the owners' names, the messages and buttons, and pausing the servers. Price: $"+PRICE+"/hr per 8×A100 server (AWS on-demand list price).",
+ "Full data and code: <a href='https://github.com/Sangyoon21/hci-agent-demos/tree/main/src/costguard'>github.com/Sangyoon21/hci-agent-demos</a>"].map(x=>`<p style="font-size:13.5px">${x}</p>`).join("");
+render();
 </script></body></html>

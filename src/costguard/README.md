@@ -5,6 +5,9 @@ judges only when a rule fires, plain code (the policy) decides, and nothing rest
 
 **Live demo:** https://sangyoon21.github.io/hci-agent-demos/costguard/ (one HTML file, runs offline, real recorded DeepSeek answers)
 
+The page is a fleet monitor: one tile per server (healthy / warning / error / paused) and a feed of messages to each
+server's owner, sent the moment something goes wrong, with one-tap replies (restart with fix, undo, pause now).
+
 ## The night in the demo (10:14 PM to 7:14 AM, eight 8x A100 servers at $27.45/hr)
 
 | Server | What really happened (real run + real GPU trace) | What CostGuard does |

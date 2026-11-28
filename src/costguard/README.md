@@ -5,16 +5,22 @@ judges only when a rule fires, plain code (the policy) decides, and nothing rest
 
 **Live demo:** https://sangyoon21.github.io/hci-agent-demos/costguard/ (one HTML file, runs offline, mock AI)
 
-## The night in the demo (10:14 PM to 7:14 AM, three 8x A100 servers at $27.45/hr)
+## The night in the demo (10:14 PM to 7:14 AM, eight 8x A100 servers at $27.45/hr)
 
-| Server | What really happened | What CostGuard does |
+| Server | What really happened (real run + real GPU trace) | What CostGuard does |
 |---|---|---|
-| `a100-train-2` | Peak learning rate 0.1 was too high. Val loss rose from 2.13, and from step ~29k the model collapsed to the chance level (3.31, the same as guessing letter frequencies). From step 34k on, 100% of its ReLU units are dead. GPUs stay ~92% busy the whole time. | Rule fires at 1:46 AM (smoothed loss at chance for 10 min). AI: failed. Health check finds that the 12 newest checkpoints are unhealthy and picks `step_6000`. Pauses at 1:48 AM. Morning: 1-line fix `--lr 0.1` → `--lr 3e-3 --resume ckpt/step_6000.pt`, which we actually ran (val 1.81–1.85). |
-| `a100-train-1` | Healthy run. A full validation pass (217 batches) runs 12:53–1:26 AM; GPU drops to 0%. | Rule fires at 1:13 AM (no loss lines for 20 min). AI: healthy, it's an eval. Kept running. A fixed-threshold script would have killed it at 1:08 AM. |
-| `a100-train-3` | Training finished at 2:03 AM; GPUs then sat at 0% until morning. | Rule fires at 2:33 AM. Final checkpoint verified. Paused. |
+| `a100-train-2` | lr 0.1 too high: val loss rises from 2.13, then the model collapses to the chance level (3.31); from step 34k, 100% of ReLU units are dead. GPUs stay ~92% busy. | Flags 1:46 AM. Health check rejects the 12 newest checkpoints, picks `step_6000`. Pauses 1:48. Fix `--lr 3e-3 --resume step_6000` was run for real: val 1.81–1.85. |
+| `a100-train-1` | Healthy. Full validation pass (217 batches) 12:53–1:26 AM; GPU drops to 0%. | Flags 1:13 AM, AI: it's an eval, keep. A fixed-threshold script would have killed it at 1:08. |
+| `a100-train-3` | Finished at 2:03 AM; real GPUs then sit at 0% until 7:36 AM. | Final checkpoint verified, paused 2:35. |
+| `a100-train-4` | Real Philly job whose GPUs went to 0% at 11:58 PM and stayed allocated (later ended Failed); log stops. | Flags 12:18 AM (no output, GPUs idle, process alive). Relaunch from `step_20000` repeats only 800 steps. |
+| `a100-train-5` | Healthy all night. | Nothing. No rule fires, no AI call. |
+| `a100-train-6` | lr 0.03: val loss rises for hours, then goes past chance. | 1:14 AM: AI unsure (confidence 0.6) → notify only. 3:56 AM: at chance → pause. Fix from `step_10000` was run for real: val 1.84–1.93. |
+| `a100-train-7` | Healthy, but its sleep budget cap is $150. | Cap reached 3:42 AM → newest healthy checkpoint verified → paused. |
+| `a100-train-8` | Second real collapse (seed 5), but locked "do not kill". | Policy blocks the pause; the morning message reports $160 billed after the flag and the healthy checkpoint. |
 
-Without CostGuard: $741. With CostGuard: $464 ($277 avoided). Engineer controls: "do not kill" lock and sleep
-budget cap per run (set before sleeping), Approve / Whitelist / Undo in the morning.
+Without CostGuard: $1,976. With CostGuard: $1,325 ($652 avoided, 7 AI calls, about $0.01 of AI). Engineer controls:
+"do not kill" lock and sleep budget cap per server (set before sleeping), Approve / Whitelist / Undo, and
+Pause now / Keep for runs the AI was unsure about.
 
 ## What's real
 
@@ -63,6 +69,12 @@ python pipeline/train_charlm.py $C --act relu --lr 0.1   --steps 100000 --out $R
 python pipeline/train_charlm.py $C --act relu --lr 0.003 --steps 60000 --resume $R/relu01/ckpt/step_6000.npz --out $R/relu01_fix_lr0003
 python pipeline/train_charlm.py $C --act relu --lr 0.003 --steps 60000  --out $R/relu0003        # slow-eval run
 python pipeline/train_charlm.py $C --act tanh --lr 0.003 --steps 60000  --out $R/tanh0003        # finishes early
+python pipeline/train_charlm.py $C --act tanh --lr 0.003 --steps 60000 --seed 21 --out $R/tanh0003_s21  # hangs (log cut)
+python pipeline/train_charlm.py $C --act relu --lr 0.003 --steps 60000 --seed 7  --out $R/relu0003_s7   # healthy
+python pipeline/train_charlm.py $C --act relu --lr 0.003 --steps 60000 --seed 11 --out $R/relu0003_s11  # budget cap
+python pipeline/train_charlm.py $C --act relu --lr 0.1 --steps 100000 --seed 5  --out $R/relu01_s5      # locked collapse
+python pipeline/train_charlm.py $C --act tanh --lr 0.03  --steps 60000          --out $R/tanh003        # drifts
+python pipeline/train_charlm.py $C --act tanh --lr 0.003 --steps 60000 --resume $R/tanh003/ckpt/step_10000.npz --out $R/tanh003_fix
 
 # 4. scenario + page
 python pipeline/build_scenario.py --datasets ../costguard-datasets --out data/scenario.json
